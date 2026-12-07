@@ -81,6 +81,29 @@ def pow {T} (G : Group T) (g : T) (n : ℕ) :=
   | n + 1 => G.op g <| pow G g n
 #eval pow ints 1 3
 
+theorem pow_mul {T} (G : Group T) (g : T) (a b) :
+  pow G g (a * b) = pow G (pow G g a) b := by
+  sorry
+theorem pow_add {T} (G : Group T) (g : T) (a b) :
+  pow G g (a + b) = G.op (pow G g a) (pow G g b) := by
+  sorry
+
+theorem pow_one {T} (G : Group T) (n) : pow G G.one n = G.one := by
+  cases n with
+  | zero => rfl
+  | succ m =>
+    calc pow G G.one (m + 1)
+    _ = G.op (pow G G.one m) (pow G G.one 1) := by rw [pow_add]
+    _ = G.op (pow G G.one m) G.one := by
+      have h : pow G G.one 1 = G.one := by
+        unfold pow
+        rw [pow_one G 0]
+        exact G.ident G.one |> And.left
+      rw [h]
+    _ = pow G G.one m := G.ident (pow G G.one m) |> And.right
+    _ = G.one := pow_one G m
+
+
 -- can't figure out decidability stuff
 -- both ∃ n, ... and ... aren't decidable
 -- and idk how to like branch on whether ∃ n, ... is true
@@ -95,40 +118,32 @@ noncomputable def order_elem {T} (G : Group T) (g : T) :=
     Option.none
 
 -- prop 2.13 - order divides exponent
+-- https://leanprover-community.github.io/mathlib4_docs/Init/Prelude.html#Dvd.dvd
 theorem order_divides_exp {T} (G : Group T) (g : T)
-  (e : ℕ) (hge : pow G g e = G.one)
-  : ∃ n, order_elem G g = some n ∧ n ∣ e := by
-  by_cases hexists_lt : ∃ m < e, pow G g m = G.one
-  · cases hexists_lt with
-  | intro n h =>
-    apply Exists.intro n
-    unfold order_elem
-    split_ifs with hord
-    · rw [Option.some.injEq]
-      classical rw [Nat.find_eq_iff]
-      apply And.intro
-      · apply And.intro h.right
-        intro n' hle
-        -- wait i can't prove this, i didn't assume n is the min
-      · sorry
-        -- use division algorithm and exponent properties
-    · have hfalse := hord (Exists.intro n h.right)
-      apply And.intro hfalse <| False.elim hfalse
-  · apply Exists.intro e
-    apply And.intro
-    · unfold order_elem
-      split_ifs with hord
-      · rw [Option.some.injEq]
-        classical rw [Nat.find_eq_iff]
-        apply And.intro hge
-        intro n hne hpow
-        have hexists := Exists.intro n (by apply And.intro hne hpow)
-        apply hexists_lt hexists
-      · apply hord
-        apply Exists.intro e
-        exact hge
-    · rfl
-
+  (e : ℕ) (epow : pow G g e = G.one)
+  : ∃ o, order_elem G g = some o ∧ o ∣ e := by
+  have e_exists : ∃ e, pow G g e = G.one := Exists.intro e epow
+  classical let o := Nat.find e_exists
+  apply Exists.intro o
+  apply And.intro
+  · unfold order_elem
+    split_ifs
+    rw [Option.some.injEq]
+  · unfold o
+    let q := e / o
+    let r := e % o
+    have e_div_o : e = o * q + r := by simp [q, r, Nat.div_add_mod]
+    have rpow : G.one = pow G g r :=
+      calc G.one
+      _ = pow G g e := by rw [epow]
+      _ = pow G g (o * q + r) := by rw [e_div_o]
+      _ = G.op (pow G g (o * q)) (pow G g r) := by rw [pow_add]
+      _ = G.op (pow G (pow G g o) q) (pow G g r) := by rw [pow_mul]
+      _ = G.op (pow G G.one q) (pow G g r) := by classical rw [Nat.find_spec e_exists]
+      _ = G.op G.one (pow G g r) := by rw [pow_one]
+      _ = pow G g r := And.left <| G.ident <| pow G g r
+    have _ : r < o := by apply Nat.mod_lt -- needs proof o > 0
+    have _ : r = 0 := by sorry
 
 
 -- 2.3 a bunch of examples of groups

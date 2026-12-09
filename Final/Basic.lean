@@ -87,32 +87,33 @@ theorem right_cancel {T} (G : Group T) (g h k : T) :
 -- can also try Fintype.card and looking at https://leanprover-community.github.io/mathlib4_docs/Mathlib/GroupTheory/Coset/Card.html
 noncomputable def order_group {T} (_ : Group T) := Nat.card T
 
-def pow {T} (G : Group T) (g : T) (n : ℕ) :=
+def Group.pow {T} (G : Group T) (g : T) (n : ℕ) :=
   match n with
   | 0 => G.one
-  | n + 1 => G.op g <| pow G g n
-#eval pow ints 1 3
+  | n + 1 => G.op g <| G.pow g n
+#eval ints.pow 1 3
+#eval ints.pow (ints.inv 1) 3
 
 theorem pow_mul {T} (G : Group T) (g : T) (a b) :
-  pow G g (a * b) = pow G (pow G g a) b := by
+  G.pow g (a * b) = G.pow (G.pow g a) b := by
   sorry
 theorem pow_add {T} (G : Group T) (g : T) (a b) :
-  pow G g (a + b) = G.op (pow G g a) (pow G g b) := by
+  G.pow g (a + b) = G.op (G.pow g a) (G.pow g b) := by
   sorry
 
-theorem pow_one {T} (G : Group T) (n) : pow G G.one n = G.one := by
+theorem pow_one {T} (G : Group T) (n) : G.pow G.one n = G.one := by
   cases n with
   | zero => rfl
   | succ m =>
-    calc pow G G.one (m + 1)
-    _ = G.op (pow G G.one m) (pow G G.one 1) := by rw [pow_add]
-    _ = G.op (pow G G.one m) G.one := by
-      have h : pow G G.one 1 = G.one := by
-        unfold pow
+    calc G.pow G.one (m + 1)
+    _ = G.op (G.pow G.one m) (G.pow G.one 1) := by rw [pow_add]
+    _ = G.op (G.pow G.one m) G.one := by
+      have h : G.pow G.one 1 = G.one := by
+        unfold Group.pow
         rw [pow_one G 0]
         exact G.hident G.one |> And.left
       rw [h]
-    _ = pow G G.one m := G.hident (pow G G.one m) |> And.right
+    _ = G.pow G.one m := G.hident (G.pow G.one m) |> And.right
     _ = G.one := pow_one G m
 
 
@@ -123,8 +124,7 @@ theorem pow_one {T} (G : Group T) (n) : pow G G.one n = G.one := by
 
 open Classical in
 noncomputable def order_elem {T} (G : Group T) (g : T) :=
-  -- have _ : DecidablePred (fun n => pow G g n = G.one) := by sorry
-  if h : ∃ n, pow G g n = G.one then
+  if h : ∃ n, G.pow g n = G.one then
     Option.some <| Nat.find h
   else
     Option.none
@@ -132,9 +132,9 @@ noncomputable def order_elem {T} (G : Group T) (g : T) :=
 -- prop 2.13 - order divides exponent
 -- https://leanprover-community.github.io/mathlib4_docs/Init/Prelude.html#Dvd.dvd
 theorem order_divides_exp {T} (G : Group T) (g : T)
-  (e : ℕ) (epow : pow G g e = G.one)
+  (e : ℕ) (epow : G.pow g e = G.one)
   : ∃ o, order_elem G g = some o ∧ o ∣ e := by
-  have e_exists : ∃ e, pow G g e = G.one := Exists.intro e epow
+  have e_exists : ∃ e, G.pow g e = G.one := Exists.intro e epow
   classical let o := Nat.find e_exists
   apply Exists.intro o
   apply And.intro
@@ -145,15 +145,15 @@ theorem order_divides_exp {T} (G : Group T) (g : T)
     let q := e / o
     let r := e % o
     have e_div_o : e = o * q + r := by simp [q, r, Nat.div_add_mod]
-    have rpow : G.one = pow G g r :=
+    have rpow : G.one = G.pow g r :=
       calc G.one
-      _ = pow G g e := by rw [epow]
-      _ = pow G g (o * q + r) := by rw [e_div_o]
-      _ = G.op (pow G g (o * q)) (pow G g r) := by rw [pow_add]
-      _ = G.op (pow G (pow G g o) q) (pow G g r) := by rw [pow_mul]
-      _ = G.op (pow G G.one q) (pow G g r) := by classical rw [Nat.find_spec e_exists]
-      _ = G.op G.one (pow G g r) := by rw [pow_one]
-      _ = pow G g r := And.left <| G.ident <| pow G g r
+      _ = G.pow g e := by rw [epow]
+      _ = G.pow g (o * q + r) := by rw [e_div_o]
+      _ = G.op (G.pow g (o * q)) (G.pow g r) := by rw [pow_add]
+      _ = G.op (G.pow (G.pow g o) q) (G.pow g r) := by rw [pow_mul]
+      _ = G.op (G.pow G.one q) (G.pow g r) := by classical rw [Nat.find_spec e_exists]
+      _ = G.op G.one (G.pow g r) := by rw [pow_one]
+      _ = G.pow g r := And.left <| G.hident <| G.pow g r
     have _ : r < o := by apply Nat.mod_lt -- needs proof o > 0
     have _ : r = 0 := by sorry
 
@@ -196,7 +196,15 @@ def even_ints : Subgroup (p := fun n => n % 2 = 0) ints := Subgroup.mk
     exact Int.dvd_of_emod_eq_zero hn)
 #eval even_ints.one
 #eval even_ints.op ⟨2, by rfl⟩ ⟨4, by rfl⟩
-#eval pow even_ints ⟨2, by rfl⟩ 4
+#check_failure even_ints.op ⟨3, by rfl⟩ ⟨4, by rfl⟩
+#eval even_ints.pow ⟨2, by rfl⟩ 4
+
+def cyclic_subgroup {T} (G : Group T) (g : T) :
+  Subgroup (p := fun h => (∃ n, h = G.pow g n) ∨ (∃ n, h = G.pow (G.inv g) n)) G
+  := Subgroup.mk G
+    sorry
+    sorry
+    sorry
 
 -- a bunch of examples of subgroups
 -- prop 2.44 - kernel - subgroup and injective

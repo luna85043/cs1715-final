@@ -3,9 +3,7 @@ set_option linter.style.header false
 
 namespace Final
 
--- def permutation on set X = bijection from X to X
--- a couple examples
--- def 2.6 group = set G and axioms
+-- def 2.6 group
 #check Group
 structure Group (T : Type) where
   op : T -> T -> T
@@ -199,6 +197,36 @@ def even_ints : Subgroup (p := fun n => n % 2 = 0) ints := Subgroup.mk
 #check_failure even_ints.op ⟨3, by rfl⟩ ⟨4, by rfl⟩
 #eval even_ints.pow ⟨2, by rfl⟩ 4
 
+def trivial_subgroup {T} (G : Group T) := Subgroup.mk
+  (p := fun g => g = G.one)
+  G
+  (pclosed := by have _ := G.hident G.one; aesop)
+  (pone := by rfl)
+  (pinv := by
+    have _ : G.inv G.one = G.one := ()
+    aesop)
+
+def entire_subgroup {T} (G : Group T) := Subgroup.mk
+  (p := fun g => true)
+  G
+  (pclosed := by aesop)
+  (pone := by rfl)
+  (pinv := by aesop)
+
+-- idk if i need this
+theorem subgroup_one_eq {T p} (G : Group T) (H : @Subgroup T p G) :
+  H.one = G.one := by
+  have h1 : p G.one := sorry
+  have h2 : H.one = ⟨G.one, h1⟩ := by
+    apply unique_identity H ⟨G.one, h1⟩ ?_ |> symm
+    intro g
+    unfold Subgroup at H
+    sorry
+    -- simp [G.hident g]
+    -- let h1 := H.hident g
+  sorry
+
+
 def cyclic_subgroup {T} (G : Group T) (g : T) :
   Subgroup (p := fun h => (∃ n, h = G.pow g n) ∨ (∃ n, h = G.pow (G.inv g) n)) G
   := Subgroup.mk G
@@ -206,15 +234,51 @@ def cyclic_subgroup {T} (G : Group T) (g : T) :
     sorry
     sorry
 
--- a bunch of examples of subgroups
 -- prop 2.44 - kernel - subgroup and injective
--- define cosets using lean sets?
-structure coset {T} (G : Group T) (H : Subgroup G) (g : Elem G) where
-  -- subtype?? like subtype of T that satisfies ∃ h ∈ G, gh
-  -- it looks like mathlib doesn't even define a coset type,
-  -- it just defines functions that take in a g and an H
-  -- https://leanprover-community.github.io/mathlib4_docs/Mathlib/GroupTheory/Coset/Basic.html#Cosets
+
+-- for inspiration: https://leanprover-community.github.io/mathlib4_docs/Mathlib/GroupTheory/Coset/Basic.html#Cosets
+def Group.coset {T p} (G : Group T) (g : T) (_ : @Subgroup T p G) :=
+  {gh : T | ∃ h : Subtype p, gh = G.op g h}
+
+-- this is noncomputable
+#check ints.coset 1 even_ints |> Set.ncard
+-- TODO: get a finite group example
+
 -- prop 2.47 - nice properties of cosets
+theorem every_elem_in_coset {T p} (G : Group T) (H : @Subgroup T p G) :
+  ∀ g' : T, ∃ g : T, g' ∈ G.coset g H := by
+  intro g'
+  unfold Group.coset
+  apply Exists.intro g'
+  simp_all only [Subtype.exists, exists_prop, Set.mem_ofPred_eq]
+  apply Exists.intro G.one
+  apply And.intro
+  · have h1 : G.one = H.one := ()
+    rw [h1]
+    apply H.one.property
+  · apply (G.hident g').right |> symm
+
+theorem cosets_same_size {T p} (G : Group T) (H : @Subgroup T p G) :
+  ∀ g : T, Set.ncard (G.coset g H) = Set.ncard (G.coset G.one H) := by
+  intro g
+  let f := fun h => G.op g h
+  apply Set.BijOn.ncard_eq (f := f)
+  unfold Set.BijOn
+  sorry
+
+theorem cosets_equal_or_disjoint {T p} (G : Group T) (H : @Subgroup T p G)
+  (g1 g2 : T) :
+  (G.coset g1 H) = (G.coset g2 H) ∨ Disjoint (G.coset g1 H) (G.coset g2 H) := by
+  let g1H := G.coset g1 H
+  let g2H := G.coset g2 H
+  change g1H = g2H ∨ Disjoint g1H g2H
+  by_cases heq : g1H = g2H
+  · exact Or.inl heq
+  apply Or.inr
+  apply Set.disjoint_iff.mpr
+  -- want to show g1H ∩ g2H ⊆ ∅
+
+
 -- thm 2.48 - lagrange
 theorem lagrange {T} (G : FiniteGroup T) (H : Subgroup G) : Cardinality G = (order_group H) * (number of cosets) := by
   sorry
